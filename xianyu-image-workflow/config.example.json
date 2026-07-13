@@ -1,0 +1,29 @@
+{
+  "qwen": {
+    "apiKey": "sk-your-dashscope-api-key",
+    "model": "qwen3.7-plus",
+    "baseUrl": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    "timeoutMs": 60000
+  },
+  "search": {
+    "queryCount": 4,
+    "perQuery": 8,
+    "limit": 30,
+    "continueOnError": false,
+    "filters": {
+      "minPrice": null,
+      "maxPrice": null,
+      "province": "",
+      "city": ""
+    }
+  },
+  "browser": {
+    "daemonUrl": "http://127.0.0.1:19825",
+    "commandTimeoutMs": 120000,
+    "session": "site:xianyu",
+    "idleTimeout": 120,
+    "contextId": "",
+    "preferredContextId": "",
+    "windowMode": "background"
+  }
+}
