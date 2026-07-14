@@ -59,6 +59,13 @@ function buildSearchEvaluate({ keyword, searchFilter, extraFilterValue, fromFilt
     (async () => {
       const clean = (value) => String(value ?? '').replace(/\\s+/g, ' ').trim();
       const cleanFirst = (...values) => values.map(clean).find(Boolean) || '';
+      const normalizeImageUrl = (value) => {
+        const url = clean(value);
+        if (!url) return '';
+        if (url.startsWith('//')) return 'https:' + url;
+        if (url.startsWith('http://')) return 'https://' + url.slice(7);
+        return url;
+      };
       const cleanTagList = (value) => {
         const nodes = Array.isArray(value) ? value : [];
         return nodes
@@ -171,6 +178,7 @@ function buildSearchEvaluate({ keyword, searchFilter, extraFilterValue, fromFilt
           collected.push({
             item_id: itemId,
             title,
+            image_url: normalizeImageUrl(extra.picUrl),
             price: priceYuan ? ('¥' + priceYuan) : '',
             condition: cleanFirst(extra.condition, extra.stuffStatus, extra.detailParams?.condition),
             brand: cleanFirst(extra.brand, extra.brandName, extra.detailParams?.brand),
