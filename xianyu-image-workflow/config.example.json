@@ -17,6 +17,12 @@
       "city": ""
     }
   },
+  "validation": {
+    "model": "qwen3.7-plus",
+    "batchSize": 5,
+    "concurrency": 1,
+    "timeoutMs": 120000
+  },
   "browser": {
     "daemonUrl": "http://127.0.0.1:19825",
     "commandTimeoutMs": 120000,

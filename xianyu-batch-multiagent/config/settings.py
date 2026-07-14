@@ -36,6 +36,7 @@ def load_workflow_config(config_path: Optional[str]) -> Tuple[Path, Dict[str, An
     search = raw.get("search") or {}
     filters = search.get("filters") or {}
     browser = raw.get("browser") or {}
+    validation = raw.get("validation") or {}
     options = {
         "apiKey": qwen.get("apiKey"),
         "model": qwen.get("model"),
@@ -56,5 +57,9 @@ def load_workflow_config(config_path: Optional[str]) -> Tuple[Path, Dict[str, An
         "browserContextId": browser.get("contextId"),
         "browserPreferredContextId": browser.get("preferredContextId"),
         "browserWindowMode": browser.get("windowMode"),
+        "validationModel": validation.get("model"),
+        "validationBatchSize": validation.get("batchSize"),
+        "validationConcurrency": validation.get("concurrency"),
+        "validationTimeoutMs": validation.get("timeoutMs"),
     }
     return resolved, {key: value for key, value in options.items() if _present(value)}

@@ -43,7 +43,56 @@ class ProgressReporter:
                 title = str(row.get("title") or "(无标题)").strip()
                 price = str(row.get("price") or "-").strip()
                 url = str(row.get("url") or "-").strip()
-                self._print(f"  #{rank} {title} | {price} | {url}")
+                score = row.get("similarity_score")
+                score_text = f"{float(score):.3f}" if score is not None else "未校验"
+                decision = str(row.get("match_decision") or "-")
+                self._print(
+                    f"  #{rank} [{score_text}/{decision}] {title} | {price} | {url}"
+                )
+
+    async def validation_batch_started(
+        self,
+        worker_id: str,
+        image: str,
+        batch_index: int,
+        batch_count: int,
+        candidate_count: int,
+    ) -> None:
+        await self._write(
+            f"[校验] {worker_id} {Path(image).name} 第 {batch_index}/{batch_count} 批，"
+            f"共 {candidate_count} 个候选"
+        )
+
+    async def validation_batch_completed(
+        self,
+        worker_id: str,
+        image: str,
+        batch_index: int,
+        batch_count: int,
+        validated_count: int,
+        failed_count: int,
+    ) -> None:
+        await self._write(
+            f"[校验完成] {worker_id} {Path(image).name} 第 {batch_index}/{batch_count} 批："
+            f"成功 {validated_count}，失败 {failed_count}"
+        )
+
+    async def validation_batch_failed(
+        self,
+        worker_id: str,
+        image: str,
+        batch_index: int,
+        batch_count: int,
+        error: str,
+    ) -> None:
+        await self._write(
+            f"[校验失败] {worker_id} {Path(image).name} 第 {batch_index}/{batch_count} 批：{error}"
+        )
+
+    async def validation_failed(self, worker_id: str, image: str, error: str) -> None:
+        await self._write(
+            f"[校验失败] {worker_id} {Path(image).name}：{error}，将保留原搜索候选"
+        )
 
     async def image_failed(self, worker_id: str, image: str, error: str) -> None:
         async with self._lock:

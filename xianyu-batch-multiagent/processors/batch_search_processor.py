@@ -13,10 +13,14 @@ class BatchSearchProcessor:
         self,
         image_scanner: Any,
         search_gateway: Any,
+        validation_agent: Any,
+        result_ranker: Any,
         router_class: Any = AgentRouter,
     ):
         self.image_scanner = image_scanner
         self.search_gateway = search_gateway
+        self.validation_agent = validation_agent
+        self.result_ranker = result_ranker
         self.router_class = router_class
 
     async def process(self, options: Dict[str, Any]) -> Dict[str, Any]:
@@ -27,6 +31,27 @@ class BatchSearchProcessor:
         )
         top_k = positive_int(options.get("topK"), 3, 60, "topK")
         candidate_limit = positive_int(options.get("limit"), 30, 60, "limit")
+        validation_batch_size = positive_int(
+            options.get("validationBatchSize"), 5, 20, "validationBatchSize"
+        )
+        validation_concurrency = positive_int(
+            options.get("validationConcurrency"), 1, 10, "validationConcurrency"
+        )
+        validation_timeout_ms = positive_int(
+            options.get("validationTimeoutMs"), 120_000, 600_000, "validationTimeoutMs"
+        )
+        validation_model = str(
+            options.get("validationModel")
+            or options.get("model")
+            or "qwen3.7-plus"
+        ).strip()
+        options = {
+            **options,
+            "validationBatchSize": validation_batch_size,
+            "validationConcurrency": validation_concurrency,
+            "validationTimeoutMs": validation_timeout_ms,
+            "validationModel": validation_model,
+        }
         images = self.image_scanner.scan_directory(options.get("inputDir"))
         progress_reporter = ProgressReporter(total=len(images))
 
@@ -35,6 +60,8 @@ class BatchSearchProcessor:
             agent_batch_size=agent_batch_size,
             search_options=options,
             search_gateway=self.search_gateway,
+            validation_agent=self.validation_agent,
+            result_ranker=self.result_ranker,
             progress_reporter=progress_reporter,
             top_k=top_k,
             candidate_limit=candidate_limit,
@@ -54,6 +81,10 @@ class BatchSearchProcessor:
                 "agentBatchSize": agent_batch_size,
                 "topK": top_k,
                 "candidateLimit": candidate_limit,
+                "validationModel": validation_model,
+                "validationBatchSize": validation_batch_size,
+                "validationConcurrency": validation_concurrency,
+                "validationTimeoutMs": validation_timeout_ms,
                 "batch_count": len(routed["batches"]),
                 "duration_ms": int((time.monotonic() - started_at) * 1000),
                 "batch_events": routed["batch_events"],
