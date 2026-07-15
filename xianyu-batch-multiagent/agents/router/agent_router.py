@@ -14,6 +14,8 @@ class AgentRouter:
         agent_batch_size: int,
         search_options: Dict[str, Any],
         search_gateway: Any,
+        validation_agent: Any,
+        result_ranker: Any,
         progress_reporter: Any,
         top_k: int,
         candidate_limit: int,
@@ -24,6 +26,8 @@ class AgentRouter:
         self.agent_batch_size = agent_batch_size
         self.search_options = search_options
         self.search_gateway = search_gateway
+        self.validation_agent = validation_agent
+        self.result_ranker = result_ranker
         self.progress_reporter = progress_reporter
         self.top_k = top_k
         self.candidate_limit = candidate_limit
@@ -39,6 +43,8 @@ class AgentRouter:
                 worker_id=f"agent-{worker_number}",
                 search_options=self.search_options,
                 search_gateway=self.search_gateway,
+                validation_agent=self.validation_agent,
+                result_ranker=self.result_ranker,
                 progress_reporter=self.progress_reporter,
                 top_k=self.top_k,
                 candidate_limit=self.candidate_limit,

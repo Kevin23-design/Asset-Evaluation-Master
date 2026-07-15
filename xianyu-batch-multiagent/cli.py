@@ -7,6 +7,7 @@ from typing import Any, Dict
 
 from agents import BatchSearchAgent
 from config import load_workflow_config
+from services import CsvResultWriter
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -21,6 +22,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--per-query", type=int)
     parser.add_argument("--model")
     parser.add_argument("--timeout", type=float, help="Qwen timeout in seconds")
+    parser.add_argument("--validation-model")
+    parser.add_argument("--validation-batch-size", type=int, default=None)
+    parser.add_argument("--validation-concurrency", type=int, default=None)
+    parser.add_argument(
+        "--validation-timeout", type=float, help="Validation timeout in seconds"
+    )
     parser.add_argument("--min-price")
     parser.add_argument("--max-price")
     parser.add_argument("--province")
@@ -38,6 +45,9 @@ def cli_options(namespace: argparse.Namespace) -> Dict[str, Any]:
         "query_count": "queryCount",
         "per_query": "perQuery",
         "model": "model",
+        "validation_model": "validationModel",
+        "validation_batch_size": "validationBatchSize",
+        "validation_concurrency": "validationConcurrency",
         "min_price": "minPrice",
         "max_price": "maxPrice",
         "province": "province",
@@ -50,6 +60,8 @@ def cli_options(namespace: argparse.Namespace) -> Dict[str, Any]:
     }
     if namespace.timeout is not None:
         options["timeoutMs"] = int(namespace.timeout * 1000)
+    if namespace.validation_timeout is not None:
+        options["validationTimeoutMs"] = int(namespace.validation_timeout * 1000)
     return options
 
 
@@ -60,6 +72,9 @@ async def main() -> int:
         options = {**config_options, **cli_options(args)}
         report = await BatchSearchAgent(options).run(options)
         report["meta"]["config_path"] = str(config_path)
+        csv_result = CsvResultWriter().write(report)
+        report["meta"]["csv_path"] = csv_result["path"]
+        report["meta"]["csv_row_count"] = csv_result["row_count"]
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0
     except Exception as exc:

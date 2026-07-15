@@ -9,8 +9,9 @@
 - `BatchSearchProcessor`：串联扫描、路由、执行和汇总流程。
 - `AgentRouter`：把图片批次分配给固定数量的 Worker Agent。
 - `ImageSearchWorker`：顺序处理自己领取的一组图片。
+- `ValidationAgent`：将候选商品分批进行图片和文本多模态校验。
 - `ProgressReporter`：实时输出 Agent、图片、候选结果和整体进度。
-- `services/`：目录扫描、并发池、进度输出和 Node 搜索网关。
+- `services/`：目录扫描、并发池、相似度排序、进度输出和 Node 搜索网关。
 - `bridges/search_bridge.js`：仅负责调用原 Node 搜索公开 API。
 
 ## 环境要求
@@ -39,10 +40,19 @@ python3 ./xianyu-batch-multiagent/cli.py \
 
 - `--agents`：并行 Worker Agent 数，默认 `2`。
 - `--agent-batch-size`：每次领取的图片数，默认 `5`。
-- `--top-k`：按闲鱼原搜索顺序返回的结果数，默认 `3`。
+- `--top-k`：按校验相似度排序后返回的结果数，默认 `3`；不强制过滤低分结果。
 - `--limit`：每张图片保留的候选上限，默认读取配置或 `30`。
+- `--validation-model`：校验模型，默认复用图片识别模型。
+- `--validation-batch-size`：一次多模态请求校验的候选数，默认 `5`。
+- `--validation-concurrency`：单张图片的校验批次并发数，默认 `1`。
+- `--validation-timeout`：单批校验超时秒数，默认 `120`。
 
-搜索进度和结果摘要实时写入标准错误流，最终 JSON 写入标准输出流。因此可以只保存 JSON：
+搜索进度和结果摘要实时写入标准错误流，最终 JSON 写入标准输出流。同时每次运行都会在项目根目录的
+`results/` 下生成 `batch-results-YYYYMMDD-HHMMSS.csv`，JSON 的 `meta.csv_path`
+和 `meta.csv_row_count` 会记录文件位置和数据行数。
+
+CSV 每个 topK 商品占一行；失败图片或没有结果的图片仍保留一行空商品记录。CSV 使用 UTF-8 BOM，
+可直接用 Excel 打开。需要额外保存 stdout JSON 时：
 
 ```bash
 python3 ./xianyu-batch-multiagent/cli.py \
@@ -50,6 +60,10 @@ python3 ./xianyu-batch-multiagent/cli.py \
   --config ./xianyu-image-workflow/config.local.json \
   > batch-results.json
 ```
+
+候选结果包含 `similarity_score`、`match_decision`、`match_reason`、
+`validation_status` 和 `validation_source`。校验成功的候选按相似度降序排列，
+`reject` 不会被过滤；校验失败的候选标记为 `unvalidated` 并按原搜索顺序作为兜底结果。
 
 ## 测试
 
