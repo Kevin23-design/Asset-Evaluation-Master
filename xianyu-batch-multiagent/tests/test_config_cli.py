@@ -54,6 +54,13 @@ class ConfigAndCliTests(unittest.TestCase):
         self.assertEqual(options["validationConcurrency"], 2)
         self.assertEqual(options["validationTimeoutMs"], 150000)
 
+    def test_validation_agents_is_an_alias_for_validation_concurrency(self):
+        namespace = build_parser().parse_args(
+            ["--input-dir", "./images", "--validation-agents", "3"]
+        )
+
+        self.assertEqual(cli_options(namespace)["validationConcurrency"], 3)
+
 
 if __name__ == "__main__":
     unittest.main()

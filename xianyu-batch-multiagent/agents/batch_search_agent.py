@@ -16,6 +16,7 @@ class BatchSearchAgent:
         validation_agent: Any = None,
         result_ranker: Any = None,
         processor_class: Any = BatchSearchProcessor,
+        progress_reporter_factory: Any = None,
     ):
         self.default_options = default_options or {}
         self.image_scanner = image_scanner or ImageScanner()
@@ -27,6 +28,7 @@ class BatchSearchAgent:
             search_gateway=self.search_gateway,
             validation_agent=self.validation_agent,
             result_ranker=self.result_ranker,
+            progress_reporter_factory=progress_reporter_factory,
         )
 
     async def run(self, options: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:

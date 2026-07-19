@@ -1,6 +1,22 @@
 # Python Multi-Agent Batch Xianyu Search
 
-本地安装、配置和命令行参数说明见 [LOCAL_DEPLOYMENT.md](./LOCAL_DEPLOYMENT.md)。
+本地安装、Web 工作台和命令行参数说明见 [LOCAL_DEPLOYMENT.md](./LOCAL_DEPLOYMENT.md)。
+
+## Web 工作台
+
+项目提供 React + FastAPI 本地工作台，支持批量上传、实时 Agent 日志、候选商品复核、
+官网价格查询、人工参考价和 Excel 导出。首次安装并启动：
+
+```bash
+cd ./xianyu-batch-multiagent
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+cd frontend && npm install && npm run build && cd ..
+.venv/bin/python start_web.py
+```
+
+浏览器访问 `http://127.0.0.1:8000`。任务、上传图片和日志保存在 `data/`，Excel 输出保存在
+仓库根目录 `results/`。两者均为本地运行产物，不提交到 Git。
 
 该目录是独立的 Python Multi-Agent 编排实现，不修改
 `xianyu-image-workflow/src`。整体分层参考 `smart-appointment-ai-agent`：
@@ -21,7 +37,7 @@
 - 已连接闲鱼页面的 OpenCLI Browser Bridge
 - 可用的 `xianyu-image-workflow/config.local.json`
 
-运行时只使用 Python 标准库，无需安装额外 Python 依赖。
+CLI 搜索编排只使用 Python 标准库；Web 工作台需要安装 `requirements.txt` 中的依赖。
 
 ## 运行
 
@@ -44,7 +60,7 @@ python3 ./xianyu-batch-multiagent/cli.py \
 - `--limit`：每张图片保留的候选上限，默认读取配置或 `30`。
 - `--validation-model`：校验模型，默认复用图片识别模型。
 - `--validation-batch-size`：一次多模态请求校验的候选数，默认 `5`。
-- `--validation-concurrency`：单张图片的校验批次并发数，默认 `1`。
+- `--validation-concurrency` / `--validation-agents`：共享校验池的 Agent 数，默认 `2`；每个 Agent 同时处理一个候选批次。
 - `--validation-timeout`：单批校验超时秒数，默认 `120`。
 
 搜索进度和结果摘要实时写入标准错误流，最终 JSON 写入标准输出流。同时每次运行都会在项目根目录的

@@ -24,7 +24,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--timeout", type=float, help="Qwen timeout in seconds")
     parser.add_argument("--validation-model")
     parser.add_argument("--validation-batch-size", type=int, default=None)
-    parser.add_argument("--validation-concurrency", type=int, default=None)
+    parser.add_argument(
+        "--validation-concurrency",
+        "--validation-agents",
+        dest="validation_concurrency",
+        type=int,
+        default=None,
+        help="Number of validation agents (default: 2)",
+    )
     parser.add_argument(
         "--validation-timeout", type=float, help="Validation timeout in seconds"
     )
