@@ -15,7 +15,12 @@ class NodeSearchGateway:
         ).resolve()
 
     async def search(self, image: str, options: Dict[str, Any]) -> Dict[str, Any]:
-        payload = {**options, "image": image}
+        progress_reporter = options.get("_progressReporter")
+        payload = {
+            key: value
+            for key, value in {**options, "image": image}.items()
+            if not key.startswith("_")
+        }
         process = await asyncio.create_subprocess_exec(
             self.node_binary,
             str(self.bridge_path),
@@ -36,7 +41,15 @@ class NodeSearchGateway:
                     return
                 line = raw_line.decode("utf-8", errors="replace").rstrip()
                 if line.startswith("@@PROGRESS@@"):
-                    print(line.removeprefix("@@PROGRESS@@"), file=sys.stderr, flush=True)
+                    message = line.removeprefix("@@PROGRESS@@")
+                    if progress_reporter:
+                        await progress_reporter.raw_progress(
+                            message,
+                            str(options.get("progressWorkerId") or ""),
+                            str(options.get("progressImageName") or image),
+                        )
+                    else:
+                        print(message, file=sys.stderr, flush=True)
                 elif line:
                     errors.append(line)
 

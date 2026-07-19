@@ -68,6 +68,19 @@ class SchedulerTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("整体进度 1/2", output)
         self.assertIn("商品A", output)
 
+    async def test_progress_reporter_separates_search_and_validation_agents(self):
+        events = []
+        reporter = ProgressReporter(total=1, stream=io.StringIO(), event_sink=events.append)
+        await reporter.image_started("agent-1", "/tmp/1.jpg")
+        await reporter.validation_batch_started("agent-1", "/tmp/1.jpg", 1, 1, 3)
+        await reporter.validation_batch_completed("agent-1", "/tmp/1.jpg", 1, 1, 3, 0)
+
+        self.assertEqual(events[0]["agent_id"], "search-agent-1")
+        self.assertEqual(events[0]["agent_role"], "search")
+        self.assertEqual(events[1]["agent_id"], "validation-agent-1")
+        self.assertEqual(events[1]["agent_state"], "running")
+        self.assertEqual(events[2]["agent_state"], "completed")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -10,7 +10,7 @@
 - OpenCLI Browser Bridge 和 Chrome 扩展
 - 阿里云 DashScope API Key
 
-项目仅使用 Python 标准库，仓库内无需执行 `pip install` 或 `npm install`。
+命令行搜索编排只依赖 Python 标准库。Web 工作台需要 Python 虚拟环境和前端依赖。
 
 安装 OpenCLI CLI（已安装 OpenCLIApp 时可跳过）：
 
@@ -71,6 +71,59 @@ cp ./xianyu-image-workflow/config.example.json \
 
 ## 3. 启动
 
+### Web 工作台
+
+首次运行：
+
+```bash
+cd ./xianyu-batch-multiagent
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+cd frontend
+npm install
+npm run build
+cd ..
+.venv/bin/python start_web.py
+```
+
+打开 `http://127.0.0.1:8000`。后续启动只需：
+
+```bash
+cd ./xianyu-batch-multiagent
+.venv/bin/python start_web.py
+```
+
+`start_web.py` 会检查配置、前端构建和 Browser Bridge。Bridge 未连接时工作台仍会启动，
+可以查看历史任务；新搜索会失败，需先运行 `unset OPENCLI_DAEMON_PORT`、启动 OpenCLIApp 并执行
+`opencli doctor`。
+
+Web 工作台提供：
+
+- 批量上传图片及搜索、校验超参数设置。
+- SSE 实时 Agent 日志和每张图片的完成进度。
+- 原图、候选商品、相似度、官网价格证据及人工评估价复核。
+- 三工作表 Excel 导出：`评估汇总`、`二手候选`、`官网证据`。
+- SQLite 历史任务持久化，数据位于 `xianyu-batch-multiagent/data/app.db`。
+
+上传文件保存在 `xianyu-batch-multiagent/data/tasks/`，Excel 保存在仓库根目录 `results/`。
+人工价格未填写时仍允许导出，并在汇总表标记为“待评估”。
+
+开发前端时可分别启动：
+
+```bash
+cd ./xianyu-batch-multiagent
+.venv/bin/uvicorn web.app:app --reload --host 127.0.0.1 --port 8000
+```
+
+```bash
+cd ./xianyu-batch-multiagent/frontend
+npm run dev
+```
+
+Vite 地址为 `http://127.0.0.1:5173`，`/api` 会代理到 FastAPI。
+
+### 命令行
+
 ```bash
 python3 ./xianyu-batch-multiagent/cli.py \
   --input-dir ./sample-images \
@@ -116,7 +169,7 @@ python3 ./xianyu-batch-multiagent/cli.py \
 | `--timeout` | 配置值 | 千问请求超时秒数，例如 `120`。 |
 | `--validation-model` | 复用识别模型 | 候选商品多模态校验使用的千问模型。 |
 | `--validation-batch-size` | `5` | 每次模型请求包含的候选数，范围 1～20。 |
-| `--validation-concurrency` | `1` | 单张图片同时运行的校验批次数，范围 1～10。多个搜索 Agent 仍会并行校验。 |
+| `--validation-concurrency` / `--validation-agents` | `2` | 共享校验池的 Agent 数，范围 1～10；每个 Agent 同时处理一个候选批次。 |
 | `--validation-timeout` | `120` | 单批候选校验超时秒数。 |
 | `--min-price` | 无 | 最低价格过滤。 |
 | `--max-price` | 无 | 最高价格过滤。 |
@@ -129,7 +182,7 @@ python3 ./xianyu-batch-multiagent/cli.py \
 - Browser Bridge 不稳定时先使用 `--agents 1`，确认单 Agent 正常后再增加并发。
 - 希望速度更快时，优先降低 `--query-count` 和 `--per-query`。
 - 希望扩大召回时，提高 `--query-count`、`--per-query` 和 `--limit`，但搜索时间也会增加。
-- 校验速度与稳定性需要平衡时，保持 `--validation-batch-size 5 --validation-concurrency 1`。
+- 校验速度与稳定性需要平衡时，建议从 `--validation-batch-size 5 --validation-agents 2` 开始。
 - 某批校验失败时会保留原搜索候选并标记为 `unvalidated`，不会让整张图片失败。
 
 查看完整参数：

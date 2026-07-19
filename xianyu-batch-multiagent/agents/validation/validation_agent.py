@@ -137,9 +137,6 @@ class ValidationAgent:
         batch_size = _positive_int(
             merged.get("validationBatchSize"), 5, 20, "validationBatchSize"
         )
-        concurrency = _positive_int(
-            merged.get("validationConcurrency"), 1, 10, "validationConcurrency"
-        )
         prepared = []
         for index, candidate in enumerate(candidates, start=1):
             source_rank = candidate.get("source_candidate_rank") or candidate.get("rank") or index
@@ -167,66 +164,63 @@ class ValidationAgent:
             }
 
         source_image = await asyncio.to_thread(_source_image_url, image)
-        semaphore = asyncio.Semaphore(concurrency)
-
         async def run_batch(batch_index: int, batch: List[Dict[str, Any]]) -> Dict[str, Any]:
-            async with semaphore:
+            if progress_reporter:
+                await progress_reporter.validation_batch_started(
+                    worker_id, image, batch_index + 1, len(batches), len(batch)
+                )
+            try:
+                rows = await self.validate_batch(
+                    source_image=source_image,
+                    recognition=recognition,
+                    candidates=batch,
+                    options=merged,
+                )
+                failed = sum(row["validation_status"] != "validated" for row in rows)
+                partial_errors = []
+                if failed:
+                    partial_errors.append(
+                        {
+                            "batch_index": batch_index + 1,
+                            "candidate_ids": [
+                                row["candidate_id"]
+                                for row in rows
+                                if row["validation_status"] != "validated"
+                            ],
+                            "error": "模型结果缺少部分 candidate_id",
+                        }
+                    )
                 if progress_reporter:
-                    await progress_reporter.validation_batch_started(
-                        worker_id, image, batch_index + 1, len(batches), len(batch)
+                    await progress_reporter.validation_batch_completed(
+                        worker_id,
+                        image,
+                        batch_index + 1,
+                        len(batches),
+                        len(rows) - failed,
+                        failed,
                     )
-                try:
-                    rows = await self.validate_batch(
-                        source_image=source_image,
-                        recognition=recognition,
-                        candidates=batch,
-                        options=merged,
+                return {"rows": rows, "errors": partial_errors}
+            except Exception as exc:
+                error = str(exc)
+                rows = [self._unvalidated(candidate, error) for candidate in batch]
+                if progress_reporter:
+                    await progress_reporter.validation_batch_failed(
+                        worker_id, image, batch_index + 1, len(batches), error
                     )
-                    failed = sum(row["validation_status"] != "validated" for row in rows)
-                    partial_errors = []
-                    if failed:
-                        partial_errors.append(
-                            {
-                                "batch_index": batch_index + 1,
-                                "candidate_ids": [
-                                    row["candidate_id"]
-                                    for row in rows
-                                    if row["validation_status"] != "validated"
-                                ],
-                                "error": "模型结果缺少部分 candidate_id",
-                            }
-                        )
-                    if progress_reporter:
-                        await progress_reporter.validation_batch_completed(
-                            worker_id,
-                            image,
-                            batch_index + 1,
-                            len(batches),
-                            len(rows) - failed,
-                            failed,
-                        )
-                    return {"rows": rows, "errors": partial_errors}
-                except Exception as exc:
-                    error = str(exc)
-                    rows = [self._unvalidated(candidate, error) for candidate in batch]
-                    if progress_reporter:
-                        await progress_reporter.validation_batch_failed(
-                            worker_id, image, batch_index + 1, len(batches), error
-                        )
-                    return {
-                        "rows": rows,
-                        "errors": [
-                            {
-                                "batch_index": batch_index + 1,
-                                "candidate_ids": [row["candidate_id"] for row in batch],
-                                "error": error,
-                            }
-                        ],
-                    }
+                return {
+                    "rows": rows,
+                    "errors": [
+                        {
+                            "batch_index": batch_index + 1,
+                            "candidate_ids": [row["candidate_id"] for row in batch],
+                            "error": error,
+                        }
+                    ],
+                }
 
-        batch_results = await asyncio.gather(
-            *(run_batch(index, batch) for index, batch in enumerate(batches))
-        )
+        batch_results = []
+        for index, batch in enumerate(batches):
+            batch_results.append(await run_batch(index, batch))
         rows = [row for result in batch_results for row in result["rows"]]
         errors = [error for result in batch_results for error in result["errors"]]
         validated_count = sum(row["validation_status"] == "validated" for row in rows)

@@ -1,2 +1,7 @@
 __pycache__/
 *.py[cod]
+.venv/
+data/
+frontend/dist/
+frontend/node_modules/
+frontend/*.tsbuildinfo

@@ -53,6 +53,7 @@ class ImageSearchWorker:
                     "limit": self.candidate_limit,
                     "progressWorkerId": self.id,
                     "progressImageName": Path(image).name,
+                    "_progressReporter": self.progress_reporter,
                 },
             )
             candidates = [
